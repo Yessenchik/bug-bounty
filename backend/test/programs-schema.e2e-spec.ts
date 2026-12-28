@@ -5,6 +5,7 @@ import {
   programs,
   programVersions,
   safeHarborAcceptances,
+  users,
 } from '../src/database/schema/index.js';
 import { demoRewards, demoVersion } from '../src/programs/domain/fixtures.js';
 import { programVersionHash } from '../src/programs/domain/program-version.js';
@@ -205,6 +206,18 @@ describe('the database protects published versions (ADR 0005)', () => {
     await refused(
       t.db.delete(programVersions).where(eq(programVersions.id, versionId)),
       'is published',
+    );
+  });
+
+  it('refuses to delete a user who published a version', async () => {
+    const publisher = (await userWithRoles(t, ['operator'])).user.id;
+    const { program } = await newProgram();
+    await repo.transaction((tx) =>
+      repo.publishDraft(tx, program.id, publisher, new Date(), 'active'),
+    );
+    await refused(
+      t.db.delete(users).where(eq(users.id, publisher)),
+      'program_versions_published_by_users_id_fk',
     );
   });
 

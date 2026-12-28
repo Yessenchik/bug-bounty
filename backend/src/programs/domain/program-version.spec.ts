@@ -71,6 +71,22 @@ describe('program version rules', () => {
     ).toEqual([]);
   });
 
+  it('checks asset instructions like every other text', () => {
+    const [wildcard, portal] = demoVersion().assets;
+    const issues = validateProgramVersion(
+      demoVersion({
+        assets: [
+          { ...wildcard, instructions: { ru: 'Только русский' } as never },
+          { ...portal, instructions: { en: 'x'.repeat(2_001) } },
+        ],
+      }),
+    );
+    expect(issues).toEqual([
+      { path: 'assets[0].instructions.en', code: 'required' },
+      { path: 'assets[1].instructions.en', code: 'too_long' },
+    ]);
+  });
+
   it('passes on asset and reward problems', () => {
     const issues = validateProgramVersion(
       demoVersion({
@@ -81,6 +97,7 @@ describe('program version rules', () => {
             inScope: true,
             tier: null,
             maxSeverity: null,
+            instructions: null,
           },
         ],
         rewards: demoRewards([1]).slice(1),
@@ -155,6 +172,7 @@ describe('program version hash (FR-06 AC1)', () => {
             inScope: true,
             tier: 1,
             maxSeverity: null,
+            instructions: null,
           },
         ],
       }),
@@ -164,6 +182,11 @@ describe('program version hash (FR-06 AC1)', () => {
         ),
       }),
       () => ({ forbiddenMethods: [] }),
+      (n) => ({
+        assets: base.assets.map((a, i) =>
+          i === 1 ? { ...a, instructions: { en: `Test account ${n}` } } : a,
+        ),
+      }),
       () => ({
         assets: base.assets.map((a, i) =>
           i === 0 ? { ...a, maxSeverity: 'high' as const } : a,

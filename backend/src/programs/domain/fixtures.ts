@@ -34,6 +34,7 @@ export function demoVersion(
         inScope: true,
         tier: 2,
         maxSeverity: null,
+        instructions: null,
       },
       {
         type: 'web',
@@ -41,6 +42,7 @@ export function demoVersion(
         inScope: true,
         tier: 1,
         maxSeverity: null,
+        instructions: null,
       },
       {
         type: 'web',
@@ -48,6 +50,7 @@ export function demoVersion(
         inScope: false,
         tier: null,
         maxSeverity: null,
+        instructions: null,
       },
     ],
     rewards: demoRewards([1, 2]),

@@ -19,18 +19,12 @@ import {
   type ProgramVersionContent,
 } from './domain/program-version.js';
 import { isTier, type Tier } from './domain/reward-matrix.js';
-import type { ScopeAsset } from './domain/scope.js';
 
 /** A transaction handle, or the database itself. */
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Executor = Database | Tx;
 
-/** Asset as stored: the domain asset plus its optional per-language instructions. */
-export type StoredAsset = ScopeAsset & { instructions: LocalizedText | null };
-
-export type VersionContent = Omit<ProgramVersionContent, 'assets'> & {
-  assets: StoredAsset[];
-};
+export type VersionContent = ProgramVersionContent;
 
 export interface LoadedVersion {
   row: ProgramVersionRow;
