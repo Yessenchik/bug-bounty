@@ -19,6 +19,11 @@ import {
   type AuthUser,
 } from '../identity/authorization/decorators.js';
 import {
+  closeProgramExample,
+  createProgramExample,
+  saveDraftExample,
+} from './programs.examples.js';
+import {
   closeProgramSchema,
   createProgramSchema,
   listProgramsQuerySchema,
@@ -49,7 +54,7 @@ export class ProgramsController {
   }
 
   @ApiOperation({ summary: 'Create a program with its first draft (operator)' })
-  @ApiZodBody(createProgramSchema)
+  @ApiZodBody(createProgramSchema, createProgramExample)
   @RequirePermissions('programs:manage')
   @Post('programs')
   @HttpCode(HttpStatus.CREATED)
@@ -77,7 +82,7 @@ export class ProgramsController {
     description:
       'Replaces the whole draft. It may be incomplete: the rules are checked on publish.',
   })
-  @ApiZodBody(saveDraftSchema)
+  @ApiZodBody(saveDraftSchema, saveDraftExample)
   @RequirePermissions('programs:manage')
   @Put('programs/:slug/draft')
   saveDraft(
@@ -133,7 +138,7 @@ export class ProgramsController {
   @ApiOperation({
     summary: 'Close a program for good, with a reason (operator)',
   })
-  @ApiZodBody(closeProgramSchema)
+  @ApiZodBody(closeProgramSchema, closeProgramExample)
   @RequirePermissions('programs:manage')
   @Post('programs/:slug/close')
   @HttpCode(HttpStatus.OK)

@@ -17,6 +17,7 @@ import {
   RequirePermissions,
   type AuthUser,
 } from '../identity/authorization/decorators.js';
+import { acceptSafeHarborExample } from './programs.examples.js';
 import {
   acceptSafeHarborSchema,
   type AcceptSafeHarborDto,
@@ -45,7 +46,7 @@ export class SafeHarborController {
       'Send `contentSha256` and `safeHarbor.locale` from the program page you read. ' +
       '409 `terms_changed` means a newer version was published: read it first.',
   })
-  @ApiZodBody(acceptSafeHarborSchema)
+  @ApiZodBody(acceptSafeHarborSchema, acceptSafeHarborExample)
   @RequirePermissions('safe-harbor:accept')
   @Post()
   @HttpCode(HttpStatus.OK)
