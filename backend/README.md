@@ -68,7 +68,8 @@ database user has no such rights.
 ## Programs (`src/programs`)
 
 Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). In progress (T16):
-the domain rules and the database are done, the API follows.
+the domain rules, the database and the operator API are done. The public catalog and Safe
+Harbor acceptance follow.
 
 - `domain/`: pure rules: scope matcher, reward matrix, lifecycle, kk / ru / en texts, version hash
 - Tables: `organizations`, `programs`, `program_versions`, `program_assets`, `program_rewards`,
@@ -77,6 +78,21 @@ the domain rules and the database are done, the API follows.
   hash of its content. The database rejects any change to a published version, its assets and
   its rewards, and any change to an acceptance. An acceptance must carry the exact hash of a
   published version of the same program.
+
+Operator API (permission `programs:manage`):
+
+| Endpoint | What it does |
+|---|---|
+| `GET`, `POST /organizations` | the agencies that own programs |
+| `GET /operator/programs` | all programs, drafts and private ones included |
+| `POST /programs` | creates a program with its first draft |
+| `GET`, `PUT /programs/:slug/draft` | reads or replaces the draft. After a publish, `PUT` opens the next version |
+| `POST /programs/:slug/publish` | checks the draft and freezes it as the current version |
+| `POST /programs/:slug/pause`, `/resume`, `/close` | lifecycle. Closing needs a reason and is final |
+
+A draft may be incomplete: the business rules run on publish, which answers 400 with every
+problem (`path`, `code`). From version 2 a change note is required. Every write is recorded in
+the audit log in the same transaction.
 
 ## Database
 

@@ -40,6 +40,16 @@ const MATRIX: Record<string, Allowed> = {
   'PUT /api/users/:id/roles': ['admin'],
   'POST /api/users/:id/block': ['admin'],
   'POST /api/users/:id/unblock': ['admin'],
+  'GET /api/organizations': ['operator'],
+  'POST /api/organizations': ['operator'],
+  'GET /api/operator/programs': ['operator'],
+  'POST /api/programs': ['operator'],
+  'GET /api/programs/:slug/draft': ['operator'],
+  'PUT /api/programs/:slug/draft': ['operator'],
+  'POST /api/programs/:slug/publish': ['operator'],
+  'POST /api/programs/:slug/pause': ['operator'],
+  'POST /api/programs/:slug/resume': ['operator'],
+  'POST /api/programs/:slug/close': ['operator'],
   'GET /api/audit': ['admin'],
   'GET /api/audit/verify': ['admin'],
 };
@@ -126,7 +136,7 @@ describe('role x endpoint matrix (NFR-01, FR-03)', () => {
 
   it.each(protectedRoutes)('%s without a token -> 401', async (key) => {
     const [method, path] = key.split(' ');
-    const url = path.replace(':id', randomUUID());
+    const url = path.replace(/:(id|slug)/, randomUUID());
     await t.http()[method.toLowerCase() as 'get'](url).expect(401);
   });
 
@@ -136,7 +146,7 @@ describe('role x endpoint matrix (NFR-01, FR-03)', () => {
 
   it.each(cases)('%s as %s -> allowed: %s', async (key, role, allowed) => {
     const [method, path] = key.split(' ');
-    const url = path.replace(':id', randomUUID());
+    const url = path.replace(/:(id|slug)/, randomUUID());
     const res = await t
       .http()
       [method.toLowerCase() as 'get'](url)

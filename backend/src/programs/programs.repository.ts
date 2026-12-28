@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DB, type Database } from '../database/database.module.js';
 import {
   organizations,
@@ -21,7 +22,7 @@ import {
 import { isTier, type Tier } from './domain/reward-matrix.js';
 
 /** A transaction handle, or the database itself. */
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Executor = Database | Tx;
 
 export type VersionContent = ProgramVersionContent;
@@ -74,6 +75,72 @@ export class ProgramsRepository {
       .values({ name, bin })
       .returning();
     return row;
+  }
+
+  async listOrganizations(): Promise<OrganizationRow[]> {
+    return this.db
+      .select()
+      .from(organizations)
+      .orderBy(asc(organizations.createdAt), asc(organizations.id));
+  }
+
+  async organizationExists(
+    id: string,
+    tx: Executor = this.db,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, id));
+    return rows.length > 0;
+  }
+
+  /**
+   * All programs for the operator, newest first, with the title of the published version
+   * (or of the draft before the first publish) and the number of an open draft.
+   */
+  async listPrograms(filter: {
+    status?: ProgramRow['status'];
+    limit: number;
+    offset: number;
+  }) {
+    const where = filter.status
+      ? eq(programs.status, filter.status)
+      : undefined;
+    const current = alias(programVersions, 'current_version');
+    const draft = alias(programVersions, 'draft_version');
+    const [rows, [{ total }]] = await Promise.all([
+      this.db
+        .select({
+          id: programs.id,
+          slug: programs.slug,
+          status: programs.status,
+          visibility: programs.visibility,
+          organization: { id: organizations.id, name: organizations.name },
+          currentTitle: current.title,
+          currentVersionNo: current.versionNo,
+          draftTitle: draft.title,
+          draftVersionNo: draft.versionNo,
+          createdAt: programs.createdAt,
+        })
+        .from(programs)
+        .innerJoin(organizations, eq(organizations.id, programs.organizationId))
+        .leftJoin(current, eq(current.id, programs.currentVersionId))
+        .leftJoin(
+          draft,
+          and(eq(draft.programId, programs.id), isNull(draft.publishedAt)),
+        )
+        .where(where)
+        .orderBy(desc(programs.createdAt), desc(programs.id))
+        .limit(filter.limit)
+        .offset(filter.offset),
+      this.db.select({ total: count() }).from(programs).where(where),
+    ]);
+    const items = rows.map(({ currentTitle, draftTitle, ...row }) => ({
+      ...row,
+      title: currentTitle ?? draftTitle,
+    }));
+    return { items, total };
   }
 
   /** Creates the program (status draft) with version 1 as its draft. */
