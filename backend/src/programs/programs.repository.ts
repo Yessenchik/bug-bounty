@@ -1,5 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  max,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { DB, type Database } from '../database/database.module.js';
 import {
@@ -20,6 +30,7 @@ import {
   type ProgramVersionContent,
 } from './domain/program-version.js';
 import { isTier, type Tier } from './domain/reward-matrix.js';
+import type { AssetType } from './domain/scope.js';
 
 /** A transaction handle, or the database itself. */
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -30,6 +41,12 @@ export type VersionContent = ProgramVersionContent;
 export interface LoadedVersion {
   row: ProgramVersionRow;
   content: VersionContent;
+}
+
+export interface PublishedProgram {
+  program: ProgramRow;
+  organization: OrganizationRow;
+  version: LoadedVersion;
 }
 
 export interface NewProgram {
@@ -141,6 +158,56 @@ export class ProgramsRepository {
       title: currentTitle ?? draftTitle,
     }));
     return { items, total };
+  }
+
+  /**
+   * The public catalog: active public programs with their current version, newest first.
+   * Private, draft, paused and closed programs are left out here, in one place.
+   */
+  async listCatalog(filter: {
+    assetType?: AssetType;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: PublishedProgram[]; total: number }> {
+    const where = and(
+      eq(programs.visibility, 'public'),
+      eq(programs.status, 'active'),
+      filter.assetType
+        ? exists(
+            this.db
+              .select({ id: programAssets.id })
+              .from(programAssets)
+              .where(
+                and(
+                  eq(programAssets.versionId, programs.currentVersionId),
+                  eq(programAssets.inScope, true),
+                  eq(programAssets.type, filter.assetType),
+                ),
+              ),
+          )
+        : undefined,
+    );
+    const [rows, [{ total }]] = await Promise.all([
+      this.publishedPrograms()
+        .where(where)
+        .orderBy(desc(programs.createdAt), desc(programs.id))
+        .limit(filter.limit)
+        .offset(filter.offset),
+      this.db.select({ total: count() }).from(programs).where(where),
+    ]);
+    const items = await Promise.all(rows.map((r) => this.withContent(r)));
+    return { items, total };
+  }
+
+  /**
+   * A public program that was published at least once, in any status, so links to a paused
+   * or closed program keep working. Null for private programs and for drafts.
+   */
+  async findPublic(slug: string): Promise<PublishedProgram | null> {
+    const [row] = await this.publishedPrograms().where(
+      and(eq(programs.slug, slug), eq(programs.visibility, 'public')),
+    );
+    return row ? this.withContent(row) : null;
   }
 
   /** Creates the program (status draft) with version 1 as its draft. */
@@ -327,6 +394,25 @@ export class ProgramsRepository {
     return row ? { row, content: await this.loadContent(tx, row) } : null;
   }
 
+  /** One published version by its number. Never returns a draft. */
+  async findPublishedVersion(
+    programId: string,
+    versionNo: number,
+    tx: Executor = this.db,
+  ): Promise<LoadedVersion | null> {
+    const [row] = await tx
+      .select()
+      .from(programVersions)
+      .where(
+        and(
+          eq(programVersions.programId, programId),
+          eq(programVersions.versionNo, versionNo),
+          isNotNull(programVersions.publishedAt),
+        ),
+      );
+    return row ? { row, content: await this.loadContent(tx, row) } : null;
+  }
+
   /** Published versions, newest first: the public change history (FR-05 AC4). */
   async listPublishedVersions(
     programId: string,
@@ -384,6 +470,32 @@ export class ProgramsRepository {
         ),
       );
     return row ?? null;
+  }
+
+  /** Programs joined with their organization and current version. */
+  private publishedPrograms() {
+    return this.db
+      .select({
+        program: programs,
+        organization: organizations,
+        version: programVersions,
+      })
+      .from(programs)
+      .innerJoin(organizations, eq(organizations.id, programs.organizationId))
+      .innerJoin(
+        programVersions,
+        eq(programVersions.id, programs.currentVersionId),
+      );
+  }
+
+  private async withContent(row: {
+    program: ProgramRow;
+    organization: OrganizationRow;
+    version: ProgramVersionRow;
+  }): Promise<PublishedProgram> {
+    const { version, ...rest } = row;
+    const content = await this.loadContent(this.db, version);
+    return { ...rest, version: { row: version, content } };
   }
 
   private versionColumns(content: VersionContent) {
