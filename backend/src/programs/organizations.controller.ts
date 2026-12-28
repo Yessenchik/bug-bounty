@@ -15,6 +15,7 @@ import {
   RequirePermissions,
   type AuthUser,
 } from '../identity/authorization/decorators.js';
+import { createOrganizationExample } from './programs.examples.js';
 import {
   createOrganizationSchema,
   type CreateOrganizationDto,
@@ -36,7 +37,7 @@ export class OrganizationsController {
   }
 
   @ApiOperation({ summary: 'Add an organization (operator)' })
-  @ApiZodBody(createOrganizationSchema)
+  @ApiZodBody(createOrganizationSchema, createOrganizationExample)
   @RequirePermissions('programs:manage')
   @Post()
   @HttpCode(HttpStatus.CREATED)

@@ -26,7 +26,8 @@ import {
 
 /** Who does it and from where, for the audit log. */
 export interface Actor {
-  id: string;
+  /** null: the system itself, e.g. the demo data script. */
+  id: string | null;
   ip: string | null;
 }
 

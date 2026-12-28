@@ -91,6 +91,7 @@ docker/      database init scripts
 cp .env.example .env
 docker compose up -d --build --wait
 docker compose exec backend node dist/scripts/create-admin.js admin@cyberhunt.test "Admin Name"
+docker compose exec backend node dist/scripts/seed-demo.js --allow-production   # optional: demo programs
 ```
 
 Web app: http://localhost:3000. API: http://localhost:3001/api/health. API docs: http://localhost:3001/api/docs. Stop with `docker compose down`.

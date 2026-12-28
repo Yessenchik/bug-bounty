@@ -67,9 +67,8 @@ database user has no such rights.
 
 ## Programs (`src/programs`)
 
-Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). In progress (T16):
-the domain rules, the database, the operator API, the public catalog and Safe Harbor acceptance
-are done. Demo data follows.
+Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). The backend part
+(T16) is done; the web pages are T17.
 
 - `domain/`: pure rules: scope matcher, reward matrix, lifecycle, kk / ru / en texts, version hash
 - Tables: `organizations`, `programs`, `program_versions`, `program_assets`, `program_rewards`,
@@ -119,6 +118,26 @@ Operator API (permission `programs:manage`):
 A draft may be incomplete: the business rules run on publish, which answers 400 with every
 problem (`path`, `code`). From version 2 a change note is required. Every write is recorded in
 the audit log in the same transaction.
+
+### Demo data
+
+```bash
+docker compose exec backend node dist/scripts/seed-demo.js --allow-production   # with Docker
+npm run build && npm run db:seed:demo                                             # without Docker
+```
+
+It creates and publishes three sample programs of two invented organizations:
+
+| Program | What it shows |
+|---|---|
+| `egov-portal` | two versions with a change note, a wildcard with an excluded admin portal, all three languages |
+| `open-data-api` | an API path out of scope, an IP range with a severity cap, no end date |
+| `mgov-mobile-app` | not started yet (`intake.reason` is `not_started`), Android and iOS, a staging server without reward, a missing Kazakh translation |
+
+Running it again skips programs that exist. The flag is needed because the Docker image runs with
+`NODE_ENV=production`; don't use it on a real server, where the programs would appear in the
+public catalog. Published versions can't be deleted, only closed. The texts are samples, not
+legal advice. Code: `src/programs/demo/`.
 
 ## Database
 

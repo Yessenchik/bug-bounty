@@ -199,6 +199,8 @@ Every write goes into the audit log (`program.created`, `program.version_publish
 
 ## 4. Implementation plan: 7 steps, one PR each
 
+**Status: all 7 steps are done** (2026-12-28).
+
 Each step is a separate branch and PR, with green CI and its own tests. Each is reviewed and merged
 before the next one starts. All use `Refs #18`, and the last one uses `Closes #18`.
 

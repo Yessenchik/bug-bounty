@@ -20,9 +20,17 @@ export function toOpenApiSchema(schema: ZodType): Record<string, unknown> {
   }) as Record<string, unknown>;
 }
 
-/** Documents the request body of an endpoint with its zod schema. */
-export const ApiZodBody = (schema: ZodType) =>
-  ApiBody({ schema: toOpenApiSchema(schema) as never });
+/**
+ * Documents the request body of an endpoint with its zod schema. Swagger UI fills "Try it
+ * out" with `example`.
+ */
+export const ApiZodBody = (schema: ZodType, example?: unknown) =>
+  ApiBody({
+    schema: {
+      ...toOpenApiSchema(schema),
+      ...(example !== undefined && { example }),
+    } as never,
+  });
 
 /** Documents each field of a zod object as a query parameter. */
 export function ApiZodQuery(schema: ZodObject) {
