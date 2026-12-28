@@ -23,6 +23,9 @@ export function configureApp(app: INestApplication): void {
     }),
   );
   app.use(cookieParser());
+  // A program has two legal texts of up to 50,000 characters in three languages (T16). That
+  // is more than Express's default limit of 100 kB, Cyrillic takes two bytes per character.
+  (app as NestExpressApplication).useBodyParser('json', { limit: '1mb' });
   app.enableCors({
     origin: config.CORS_ORIGIN.split(',').map((o) => o.trim()),
     credentials: true, // the refresh-token cookie
