@@ -21,6 +21,9 @@ import {
   TEST_METHODS,
 } from './test-methods.js';
 
+/** A scope asset plus its optional notes for researchers (test accounts, limits, contacts). */
+export type VersionAsset = ScopeAsset & { instructions: LocalizedText | null };
+
 /**
  * Everything a researcher reads and agrees to when accepting the Safe Harbor terms of one
  * program version (FR-05, FR-06, FR-14, ADR 0005). A published version is never changed:
@@ -37,7 +40,7 @@ export interface ProgramVersionContent {
   forbiddenMethods: TestMethod[];
   startsAt: Date;
   endsAt: Date | null;
-  assets: ScopeAsset[];
+  assets: VersionAsset[];
   rewards: RewardCell[];
 }
 
@@ -46,6 +49,7 @@ export const TEXT_LIMITS = {
   summary: 1_000,
   rules: 50_000,
   safeHarbor: 50_000,
+  instructions: 2_000,
 } as const;
 
 export interface VersionIssue {
@@ -89,6 +93,17 @@ export function validateProgramVersion(
   }
 
   issues.push(...validateAssets(content.assets));
+  content.assets.forEach((asset, index) => {
+    if (asset.instructions) {
+      issues.push(
+        ...validateLocalizedText(
+          asset.instructions,
+          `assets[${index}].instructions`,
+          TEXT_LIMITS.instructions,
+        ),
+      );
+    }
+  });
   if (!content.assets.some((a) => a.inScope)) {
     issues.push({ path: 'assets', code: 'no_asset_in_scope' });
   }
@@ -158,6 +173,7 @@ export function programVersionHash(
       inScope: a.inScope,
       tier: a.tier,
       maxSeverity: a.maxSeverity,
+      instructions: a.instructions ? sortedText(a.instructions) : null,
     }))
     .sort(
       (a, b) => compare(a.type, b.type) || compare(a.identifier, b.identifier),

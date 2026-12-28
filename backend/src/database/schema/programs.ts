@@ -137,7 +137,8 @@ export const programVersions = pgTable(
     /** SHA-256 of the canonical content (programVersionHash). Set when published. */
     contentSha256: char({ length: 64 }),
     publishedAt: timestamptz(),
-    publishedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Kept for good: the immutability trigger would refuse to clear it. Block, don't delete. */
+    publishedBy: uuid().references(() => users.id, { onDelete: 'restrict' }),
     createdAt: timestamptz().notNull().defaultNow(),
     updatedAt: timestamptz()
       .notNull()
