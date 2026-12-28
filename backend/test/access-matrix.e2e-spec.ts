@@ -43,6 +43,8 @@ const MATRIX: Record<string, Allowed> = {
   'GET /api/programs': PUBLIC,
   'GET /api/programs/:slug': PUBLIC,
   'GET /api/programs/:slug/versions': PUBLIC,
+  'GET /api/programs/:slug/safe-harbor': ['researcher'],
+  'POST /api/programs/:slug/safe-harbor': ['researcher'],
   'GET /api/organizations': ['operator'],
   'POST /api/organizations': ['operator'],
   'GET /api/operator/programs': ['operator'],
