@@ -15,6 +15,13 @@
       "when": 1798037577525,
       "tag": "0001_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798449465708,
+      "tag": "0002_programs",
+      "breakpoints": true
     }
   ]
 }

@@ -65,6 +65,19 @@ the transaction as the second argument when the event belongs to a database chan
 The database rejects UPDATE, DELETE and TRUNCATE on `audit_log` (trigger), and the API's
 database user has no such rights.
 
+## Programs (`src/programs`)
+
+Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). In progress (T16):
+the domain rules and the database are done, the API follows.
+
+- `domain/`: pure rules: scope matcher, reward matrix, lifecycle, kk / ru / en texts, version hash
+- Tables: `organizations`, `programs`, `program_versions`, `program_assets`, `program_rewards`,
+  `safe_harbor_acceptances` (migration `0002_programs.sql`)
+- A program has one editable draft. Publishing freezes it as the next version with a SHA-256
+  hash of its content. The database rejects any change to a published version, its assets and
+  its rewards, and any change to an acceptance. An acceptance must carry the exact hash of a
+  published version of the same program.
+
 ## Database
 
 Drizzle ORM, schema in `src/database/schema/`, SQL migrations in `drizzle/`.

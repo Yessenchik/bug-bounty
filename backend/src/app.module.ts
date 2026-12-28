@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { ProgramsModule } from './programs/programs.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { IdentityModule } from './identity/identity.module.js';
       },
     ]),
     IdentityModule,
+    ProgramsModule,
   ],
   controllers: [HealthController],
   // Guard order: rate limit first, then authentication and permissions (IdentityModule).
