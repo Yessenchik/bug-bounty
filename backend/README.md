@@ -68,8 +68,8 @@ database user has no such rights.
 ## Programs (`src/programs`)
 
 Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). In progress (T16):
-the domain rules, the database, the operator API and the public catalog are done. Safe Harbor
-acceptance follows.
+the domain rules, the database, the operator API, the public catalog and Safe Harbor acceptance
+are done. Demo data follows.
 
 - `domain/`: pure rules: scope matcher, reward matrix, lifecycle, kk / ru / en texts, version hash
 - Tables: `organizations`, `programs`, `program_versions`, `program_assets`, `program_rewards`,
@@ -91,6 +91,19 @@ Texts come in the language of `?lang=en|ru|kk`, else `Accept-Language`, else Eng
 says which language was served (`{ value, locale, fallback }`). `intake` says whether the
 program takes reports now, and if not, why (`not_active`, `not_started`, `ended`). Private
 programs and drafts answer 404, like a program that doesn't exist.
+
+Safe Harbor (permission `safe-harbor:accept`, researchers):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /programs/:slug/safe-harbor` | whether the researcher has accepted the current version |
+| `POST /programs/:slug/safe-harbor` | accepts it. Body: `contentSha256` and `locale` of the text they read |
+
+A hash that isn't the current version's answers 409 `terms_changed`, so nobody accepts a text they
+didn't see. A new version needs a new acceptance. Accepting twice keeps the first record. Report
+intake calls `SafeHarborService.assertCanSubmit(tx, userId, programId)` in its own transaction: it
+refuses a program that takes no reports and a researcher without a valid acceptance, and returns
+the version the report belongs to.
 
 Operator API (permission `programs:manage`):
 

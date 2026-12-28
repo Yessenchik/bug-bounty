@@ -498,6 +498,27 @@ export class ProgramsRepository {
     return { ...rest, version: { row: version, content } };
   }
 
+  /** The newest version of a program this user accepted, current or not. */
+  async lastAcceptedVersionNo(
+    userId: string,
+    programId: string,
+  ): Promise<number | null> {
+    const [{ last }] = await this.db
+      .select({ last: max(programVersions.versionNo) })
+      .from(safeHarborAcceptances)
+      .innerJoin(
+        programVersions,
+        eq(programVersions.id, safeHarborAcceptances.programVersionId),
+      )
+      .where(
+        and(
+          eq(safeHarborAcceptances.userId, userId),
+          eq(safeHarborAcceptances.programId, programId),
+        ),
+      );
+    return last;
+  }
+
   private versionColumns(content: VersionContent) {
     return {
       title: content.title,

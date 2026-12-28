@@ -122,6 +122,14 @@ export const closeProgramSchema = z.object({
 });
 export type CloseProgramDto = z.infer<typeof closeProgramSchema>;
 
+export const acceptSafeHarborSchema = z.object({
+  /** The hash that came with the text the researcher read (GET /programs/:slug). */
+  contentSha256: z.string().regex(/^[0-9a-f]{64}$/, 'must be a SHA-256 in hex'),
+  /** The language they read it in: `safeHarbor.locale` of the same response. */
+  locale: z.enum(LOCALES),
+});
+export type AcceptSafeHarborDto = z.infer<typeof acceptSafeHarborSchema>;
+
 export const listProgramsQuerySchema = z.object({
   status: z.enum(PROGRAM_STATUSES).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
