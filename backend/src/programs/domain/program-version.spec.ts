@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { demoRewards, demoVersion } from './fixtures.js';
 import {
+  payableRange,
   programVersionHash,
   validateProgramVersion,
 } from './program-version.js';
@@ -107,6 +108,36 @@ describe('program version rules', () => {
       { path: 'assets[0]', code: 'invalid_identifier' },
       { path: 'rewards.1.low', code: 'missing_severity' },
     ]);
+  });
+});
+
+describe('payable reward range (FR-05 AC1)', () => {
+  const [, portal] = demoVersion().assets; // tier 1
+  const rewards = demoRewards([1, 2, 3]);
+
+  it('goes from the lowest to the highest reachable reward', () => {
+    expect(payableRange(demoVersion())).toEqual({
+      minTiyn: 500_000, // tier 2, low
+      maxTiyn: 300_000_000, // tier 1, exceptional
+    });
+  });
+
+  it('ignores tiers that no in-scope asset uses', () => {
+    expect(payableRange({ assets: [portal], rewards })).toEqual({
+      minTiyn: 1_000_000,
+      maxTiyn: 300_000_000,
+    });
+  });
+
+  it('respects the severity cap of an asset', () => {
+    const assets = [{ ...portal, maxSeverity: 'high' as const }];
+    expect(payableRange({ assets, rewards })?.maxTiyn).toBe(50_000_000);
+  });
+
+  it('is null when nothing pays a bounty', () => {
+    const assets = [{ ...portal, tier: null }];
+    expect(payableRange({ assets, rewards })).toBeNull();
+    expect(payableRange({ assets: [portal], rewards: [] })).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LOCALES } from './domain/locales.js';
 import { TEXT_LIMITS } from './domain/program-version.js';
 import { PROGRAM_STATUSES } from './domain/program-status.js';
 import { MAX_REWARD_TIYN, TIERS } from './domain/reward-matrix.js';
@@ -127,6 +128,25 @@ export const listProgramsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
 export type ListProgramsQuery = z.infer<typeof listProgramsQuerySchema>;
+
+/** Response language. Without it, Accept-Language decides, then English. */
+export const languageQuerySchema = z.object({
+  lang: z.enum(LOCALES).optional(),
+});
+
+export const programQuerySchema = languageQuerySchema.extend({
+  /** An older published version. Default: the current one. */
+  version: z.coerce.number().int().min(1).max(1_000_000).optional(),
+});
+export type ProgramQuery = z.infer<typeof programQuerySchema>;
+
+export const catalogQuerySchema = languageQuerySchema.extend({
+  /** Only programs with at least one in-scope asset of this type. */
+  assetType: z.enum(ASSET_TYPES).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 
 export const createOrganizationSchema = z.object({
   name: localized(200).refine((n) => n.en.trim() !== '', {

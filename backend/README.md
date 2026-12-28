@@ -68,8 +68,8 @@ database user has no such rights.
 ## Programs (`src/programs`)
 
 Programs, scope, rewards and Safe Harbor (FR-05, FR-06, FR-14, ADR 0005). In progress (T16):
-the domain rules, the database and the operator API are done. The public catalog and Safe
-Harbor acceptance follow.
+the domain rules, the database, the operator API and the public catalog are done. Safe Harbor
+acceptance follows.
 
 - `domain/`: pure rules: scope matcher, reward matrix, lifecycle, kk / ru / en texts, version hash
 - Tables: `organizations`, `programs`, `program_versions`, `program_assets`, `program_rewards`,
@@ -78,6 +78,19 @@ Harbor acceptance follow.
   hash of its content. The database rejects any change to a published version, its assets and
   its rewards, and any change to an acceptance. An acceptance must carry the exact hash of a
   published version of the same program.
+
+Public catalog (no login):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /programs` | active public programs with asset types and reward range. Filter `assetType`, paging `limit`, `offset` |
+| `GET /programs/:slug` | the current version: scope, rules, rewards, Safe Harbor text, `contentSha256`. `?version=N` reads an older published one |
+| `GET /programs/:slug/versions` | the change history, newest first |
+
+Texts come in the language of `?lang=en|ru|kk`, else `Accept-Language`, else English. Each text
+says which language was served (`{ value, locale, fallback }`). `intake` says whether the
+program takes reports now, and if not, why (`not_active`, `not_started`, `ended`). Private
+programs and drafts answer 404, like a program that doesn't exist.
 
 Operator API (permission `programs:manage`):
 

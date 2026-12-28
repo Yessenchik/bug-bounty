@@ -6,7 +6,9 @@ import {
   validateLocalizedText,
 } from './locales.js';
 import {
+  overallRange,
   type RewardCell,
+  type RewardRange,
   sortRewards,
   validateRewardMatrix,
 } from './reward-matrix.js';
@@ -15,6 +17,7 @@ import {
   normalizeIdentifier,
   validateAssets,
 } from './scope.js';
+import { severityRank } from './severity.js';
 import {
   ALWAYS_FORBIDDEN,
   type TestMethod,
@@ -129,6 +132,27 @@ export function validateProgramVersion(
   });
 
   return issues;
+}
+
+/**
+ * The reward range a program can really pay, for the catalog (FR-05 AC1, FR-14 AC1): only the
+ * tiers that in-scope assets use, and no severity above an asset's cap. Advertising a cell
+ * that no asset can reach would promise money nobody can earn.
+ */
+export function payableRange(
+  content: Pick<ProgramVersionContent, 'assets' | 'rewards'>,
+): RewardRange | null {
+  return overallRange(
+    content.rewards.filter((cell) =>
+      content.assets.some(
+        (asset) =>
+          asset.inScope &&
+          asset.tier === cell.tier &&
+          (asset.maxSeverity === null ||
+            severityRank(cell.severity) <= severityRank(asset.maxSeverity)),
+      ),
+    ),
+  );
 }
 
 /** Code-point order, the same on every machine (localeCompare depends on the locale). */
