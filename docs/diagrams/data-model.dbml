@@ -1,0 +1,297 @@
+// Database schema of CyberHunt KZ. Open it in https://dbdiagram.io (Import > From DBML).
+// backend/src/database/er-diagram.spec.ts checks it against the Drizzle schema.
+
+Project cyberhunt_kz {
+  database_type: 'PostgreSQL'
+}
+
+Enum asset_type {
+  web
+  api
+  wildcard
+  ip_range
+  android
+  ios
+  other
+}
+
+Enum program_status {
+  draft
+  active
+  paused
+  closed
+}
+
+Enum program_visibility {
+  public
+  private
+}
+
+Enum severity {
+  low
+  medium
+  high
+  critical
+  exceptional
+}
+
+Enum test_method {
+  manual_testing
+  automated_scanning
+  authenticated_testing
+  source_code_review
+  denial_of_service
+  social_engineering
+  physical_access
+  data_exfiltration
+  brute_force
+  public_disclosure_before_fix
+}
+
+Enum user_role {
+  researcher
+  operator
+  agency
+  payment_committee
+  appeal_committee
+  admin
+}
+
+Enum user_status {
+  pending_verification
+  active
+  blocked
+}
+
+Enum user_token_purpose {
+  email_verification
+  invite
+}
+
+// Identity and access
+
+Table users [headercolor: #1D4ED8] {
+  id uuid [pk]
+  email varchar(254) [not null, unique]
+  email_verified_at timestamptz
+  password_hash text
+  full_name varchar(200) [not null]
+  iin char(12) [unique]
+  phone varchar(16)
+  status user_status [not null]
+  blocked_reason text
+  blocked_at timestamptz
+  failed_login_count integer [not null]
+  locked_until timestamptz
+  totp_secret_enc text
+  totp_enabled_at timestamptz
+  totp_last_time_step bigint
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'Staff and researchers. IIN and phone are for researchers only.'
+}
+
+Table user_roles [headercolor: #1D4ED8] {
+  user_id uuid [not null]
+  role user_role [not null]
+  granted_by uuid
+  granted_at timestamptz [not null]
+
+  indexes {
+    (user_id, role) [pk]
+  }
+}
+
+Table user_tokens [headercolor: #1D4ED8] {
+  id uuid [pk]
+  user_id uuid [not null]
+  purpose user_token_purpose [not null]
+  token_hash char(64) [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  created_at timestamptz [not null]
+
+  Note: 'One-time e-mail links. Only the SHA-256 hash is stored.'
+}
+
+Table refresh_tokens [headercolor: #1D4ED8] {
+  id uuid [pk]
+  user_id uuid [not null]
+  family_id uuid [not null]
+  token_hash char(64) [not null, unique]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  replaced_by_id uuid
+  created_at timestamptz [not null]
+  user_agent varchar(512)
+  ip varchar(64)
+
+  Note: 'Rotated on every use. Reuse of an old token revokes the whole family.'
+}
+
+Table recovery_codes [headercolor: #1D4ED8] {
+  id uuid [pk]
+  user_id uuid [not null]
+  code_hash char(64) [not null, unique]
+  used_at timestamptz
+  created_at timestamptz [not null]
+
+  Note: 'One-time 2FA codes. Only the SHA-256 hash is stored.'
+}
+
+// Programs and Safe Harbor
+
+Table organizations [headercolor: #0F766E] {
+  id uuid [pk]
+  name jsonb [not null]
+  bin char(12) [unique]
+  created_at timestamptz [not null]
+}
+
+Table organization_members [headercolor: #0F766E] {
+  organization_id uuid [not null]
+  user_id uuid [not null]
+  created_at timestamptz [not null]
+
+  indexes {
+    (organization_id, user_id) [pk]
+  }
+}
+
+Table programs [headercolor: #0F766E] {
+  id uuid [pk]
+  slug varchar(64) [not null, unique]
+  organization_id uuid [not null]
+  visibility program_visibility [not null]
+  status program_status [not null]
+  current_version_id uuid
+  created_by uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'current_version_id points to the published version that researchers see.'
+}
+
+Table program_versions [headercolor: #0F766E] {
+  id uuid [pk]
+  program_id uuid [not null]
+  version_no integer [not null]
+  title jsonb [not null]
+  summary jsonb [not null]
+  rules jsonb [not null]
+  safe_harbor jsonb [not null]
+  allowed_methods test_method[] [not null]
+  forbidden_methods test_method[] [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz
+  change_note text
+  content_sha256 char(64)
+  published_at timestamptz
+  published_by uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'Immutable once published (trigger). content_sha256 covers texts, scope and rewards.'
+}
+
+Table program_assets [headercolor: #0F766E] {
+  id uuid [pk]
+  version_id uuid [not null]
+  position smallint [not null]
+  type asset_type [not null]
+  identifier varchar(500) [not null]
+  in_scope boolean [not null]
+  tier smallint
+  max_severity severity
+  instructions jsonb
+
+  Note: 'Scope of one version. Frozen together with it.'
+}
+
+Table program_rewards [headercolor: #0F766E] {
+  version_id uuid [not null]
+  tier smallint [not null]
+  severity severity [not null]
+  min_tiyn bigint [not null]
+  max_tiyn bigint [not null]
+
+  indexes {
+    (version_id, tier, severity) [pk]
+  }
+
+  Note: 'Reward matrix of one version, tier x severity, in tiyn. Frozen together with it.'
+}
+
+Table safe_harbor_acceptances [headercolor: #0F766E] {
+  id uuid [pk]
+  user_id uuid [not null]
+  program_id uuid [not null]
+  program_version_id uuid [not null]
+  content_sha256 char(64) [not null]
+  locale varchar(2) [not null]
+  accepted_at timestamptz [not null]
+  ip varchar(64)
+  user_agent varchar(512)
+
+  Note: 'Append-only (trigger). Carries the exact hash of the accepted version.'
+}
+
+// Audit
+
+Table audit_log [headercolor: #B45309] {
+  seq bigint [pk]
+  occurred_at timestamptz [not null]
+  actor_id uuid
+  action varchar(64) [not null]
+  subject_type varchar(32)
+  subject_id varchar(64)
+  ip varchar(64)
+  details jsonb
+  prev_hash char(64) [not null]
+  hash char(64) [not null, unique]
+
+  Note: 'Append-only hash chain (trigger). No foreign keys on purpose: it must outlive the rows it names.'
+}
+
+// Foreign keys
+
+Ref: user_roles.user_id > users.id [delete: cascade]
+Ref: user_roles.granted_by > users.id [delete: set null]
+Ref: user_tokens.user_id > users.id [delete: cascade]
+Ref: refresh_tokens.user_id > users.id [delete: cascade]
+Ref: recovery_codes.user_id > users.id [delete: cascade]
+Ref: organization_members.organization_id > organizations.id [delete: cascade]
+Ref: organization_members.user_id > users.id [delete: cascade]
+Ref: programs.organization_id > organizations.id [delete: restrict]
+Ref: programs.current_version_id > program_versions.id [delete: restrict]
+Ref: programs.created_by > users.id [delete: set null]
+Ref: program_versions.program_id > programs.id [delete: restrict]
+Ref: program_versions.published_by > users.id [delete: restrict]
+Ref: program_assets.version_id > program_versions.id [delete: cascade]
+Ref: program_rewards.version_id > program_versions.id [delete: cascade]
+Ref: safe_harbor_acceptances.user_id > users.id [delete: restrict]
+Ref: safe_harbor_acceptances.program_id > programs.id [delete: restrict]
+Ref: safe_harbor_acceptances.program_version_id > program_versions.id [delete: restrict]
+
+TableGroup identity [color: #1D4ED8] {
+  users
+  user_roles
+  user_tokens
+  refresh_tokens
+  recovery_codes
+}
+
+TableGroup programs [color: #0F766E] {
+  organizations
+  organization_members
+  programs
+  program_versions
+  program_assets
+  program_rewards
+  safe_harbor_acceptances
+}
+
+TableGroup audit [color: #B45309] {
+  audit_log
+}
