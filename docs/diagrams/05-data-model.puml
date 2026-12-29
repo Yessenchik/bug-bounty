@@ -1,0 +1,191 @@
+@startuml data-model
+!theme plain
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+hide circle
+left to right direction
+title CyberHunt KZ — ER diagram (current database schema)
+
+package "Identity and access" {
+  entity users {
+    * id : uuid <<PK>>
+    --
+    * email : varchar(254) <<UQ>>
+    email_verified_at : timestamptz
+    password_hash : text
+    * full_name : varchar(200)
+    iin : char(12) <<UQ>>
+    phone : varchar(16)
+    * status : user_status
+    blocked_reason : text
+    blocked_at : timestamptz
+    * failed_login_count : integer
+    locked_until : timestamptz
+    totp_secret_enc : text
+    totp_enabled_at : timestamptz
+    totp_last_time_step : bigint
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity user_roles {
+    * user_id : uuid <<PK, FK>>
+    * role : user_role <<PK>>
+    --
+    granted_by : uuid <<FK>>
+    * granted_at : timestamptz
+  }
+  entity user_tokens {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * purpose : user_token_purpose
+    * token_hash : char(64) <<UQ>>
+    * expires_at : timestamptz
+    used_at : timestamptz
+    * created_at : timestamptz
+  }
+  entity refresh_tokens {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * family_id : uuid
+    * token_hash : char(64) <<UQ>>
+    * expires_at : timestamptz
+    revoked_at : timestamptz
+    replaced_by_id : uuid
+    * created_at : timestamptz
+    user_agent : varchar(512)
+    ip : varchar(64)
+  }
+  entity recovery_codes {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * code_hash : char(64) <<UQ>>
+    used_at : timestamptz
+    * created_at : timestamptz
+  }
+}
+
+package "Programs and Safe Harbor" {
+  entity organizations {
+    * id : uuid <<PK>>
+    --
+    * name : jsonb
+    bin : char(12) <<UQ>>
+    * created_at : timestamptz
+  }
+  entity organization_members {
+    * organization_id : uuid <<PK, FK>>
+    * user_id : uuid <<PK, FK>>
+    --
+    * created_at : timestamptz
+  }
+  entity programs {
+    * id : uuid <<PK>>
+    --
+    * slug : varchar(64) <<UQ>>
+    * organization_id : uuid <<FK>>
+    * visibility : program_visibility
+    * status : program_status
+    current_version_id : uuid <<FK>>
+    created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity program_versions {
+    * id : uuid <<PK>>
+    --
+    * program_id : uuid <<FK>>
+    * version_no : integer
+    * title : jsonb
+    * summary : jsonb
+    * rules : jsonb
+    * safe_harbor : jsonb
+    * allowed_methods : test_method[]
+    * forbidden_methods : test_method[]
+    * starts_at : timestamptz
+    ends_at : timestamptz
+    change_note : text
+    content_sha256 : char(64)
+    published_at : timestamptz
+    published_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity program_assets {
+    * id : uuid <<PK>>
+    --
+    * version_id : uuid <<FK>>
+    * position : smallint
+    * type : asset_type
+    * identifier : varchar(500)
+    * in_scope : boolean
+    tier : smallint
+    max_severity : severity
+    instructions : jsonb
+  }
+  entity program_rewards {
+    * version_id : uuid <<PK, FK>>
+    * tier : smallint <<PK>>
+    * severity : severity <<PK>>
+    --
+    * min_tiyn : bigint
+    * max_tiyn : bigint
+  }
+  entity safe_harbor_acceptances {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * program_id : uuid <<FK>>
+    * program_version_id : uuid <<FK>>
+    * content_sha256 : char(64)
+    * locale : varchar(2)
+    * accepted_at : timestamptz
+    ip : varchar(64)
+    user_agent : varchar(512)
+  }
+}
+
+package "Audit" {
+  entity audit_log {
+    * seq : bigint <<PK>>
+    --
+    * occurred_at : timestamptz
+    actor_id : uuid
+    * action : varchar(64)
+    subject_type : varchar(32)
+    subject_id : varchar(64)
+    ip : varchar(64)
+    details : jsonb
+    * prev_hash : char(64)
+    * hash : char(64) <<UQ>>
+  }
+}
+
+users ||--o{ user_roles : user_id
+users |o--o{ user_roles : granted_by
+users ||--o{ user_tokens : user_id
+users ||--o{ refresh_tokens : user_id
+users ||--o{ recovery_codes : user_id
+organizations ||--o{ organization_members : organization_id
+users ||--o{ organization_members : user_id
+organizations ||--o{ programs : organization_id
+program_versions |o--o{ programs : current_version_id
+users |o--o{ programs : created_by
+programs ||--o{ program_versions : program_id
+users |o--o{ program_versions : published_by
+program_versions ||--o{ program_assets : version_id
+program_versions ||--o{ program_rewards : version_id
+users ||--o{ safe_harbor_acceptances : user_id
+programs ||--o{ safe_harbor_acceptances : program_id
+program_versions ||--o{ safe_harbor_acceptances : program_version_id
+
+note bottom of audit_log
+  actor_id and subject_id have no foreign key on purpose:
+  the log is append-only and must outlive the rows it names.
+end note
+legend right
+  circle = NOT NULL, PK primary key, FK foreign key, UQ unique
+endlegend
+@enduml
