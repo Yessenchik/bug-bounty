@@ -1,0 +1,29 @@
+@startuml report-workflow
+!theme plain
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+title CyberHunt KZ — Vulnerability report lifecycle (state machine)
+
+[*] --> Submitted : researcher submits
+Submitted --> Triage : operator takes report
+Triage --> OutOfScope : not in scope /\nnot reproducible
+Triage --> Validated : reproduced
+Validated --> Duplicate : duplicate confirmed
+Validated --> Accepted : unique & valid
+Accepted --> SeverityAssigned : multi-factor\nassessment confirmed
+SeverityAssigned --> RewardApproved : reward from matrix
+RewardApproved --> Paid : payout executed\n(independent of fix date)
+Paid --> Remediation : agency assigns owner\n& deadline
+Remediation --> Retest : agency uploads fix proof
+Retest --> Remediation : fix failed
+Retest --> Closed : fix verified
+Duplicate --> Appealed : researcher appeal (once)
+SeverityAssigned --> Appealed : researcher appeal (once)
+RewardApproved --> Appealed : researcher appeal (once)
+Appealed --> Accepted : committee overturns duplicate
+Appealed --> SeverityAssigned : committee changes severity
+Appealed --> RewardApproved : committee upholds
+OutOfScope --> [*]
+Duplicate --> [*]
+Closed --> [*]
+@enduml

@@ -1,0 +1,70 @@
+@startuml component
+!theme plain
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam componentStyle rectangle
+title CyberHunt KZ — Component Diagram (draft)
+
+package "Client tier" {
+  [Web app\n(Next.js, React, TypeScript)\nResearcher / Operator /\nAgency / Committee cabinets] as WEB
+}
+
+package "Application tier — NestJS modular monolith" {
+  [API Gateway layer\n(REST, OpenAPI, validation,\nrate limiting)] as GW
+  [Auth & Identity\n(JWT, TOTP 2FA, RBAC,\nresearcher levels)] as AUTH
+  [Programs & Scope\n(objects, rules, reward matrix,\nSafe Harbor versions)] as PROG
+  [Reports\n(intake, workflow state machine,\nfield encryption)] as REP
+  [Duplicate Detection\n(text similarity:\nTF-IDF / pg_trgm)] as DUP
+  [Scoring Engine\n(CVSS 3.1/4.0 calculator +\nmulti-factor model, reward calc)] as SCORE
+  [Appeals] as APP
+  [Rewards & Bounty Wallet\n(fund, payout orders)] as PAYM
+  [Remediation & Retest] as REM
+  [Reputation\n(points, levels, leaderboard)] as REPU
+  [Notifications] as NOTIF
+  [Analytics] as AN
+  [Audit Log\n(append-only, hash-chained)] as AUD
+}
+
+package "Data tier" {
+  database "PostgreSQL\n(relational data,\nencrypted columns)" as PG
+  database "Object storage\n(MinIO, S3-compatible)\nencrypted PoC files" as S3
+  database "Redis\n(sessions, rate limits,\njob queue)" as RED
+}
+
+cloud "External" {
+  [KYC provider (mock)] as KYC
+  [Payment provider (mock)] as PAY
+  [E-mail / SMS gateway] as MSG
+  [SIEM] as SIEM
+}
+
+WEB --> GW : HTTPS / JSON (REST)
+GW --> AUTH
+GW --> PROG
+GW --> REP
+GW --> APP
+GW --> REM
+GW --> AN
+GW --> REPU
+REP --> DUP : find similar
+REP --> SCORE : assess
+SCORE --> PROG : reward matrix
+REP --> PAYM : reward approved
+APP --> SCORE : re-assess
+REM --> REP : status update
+REP --> REPU : points on validation
+REP --> NOTIF
+AUTH --> KYC
+PAYM --> PAY
+NOTIF --> MSG
+AUD --> SIEM : export events
+REP --> AUD
+AUTH --> AUD
+PAYM --> AUD
+APP --> AUD
+REP --> S3
+REP --> PG
+PROG --> PG
+AUTH --> RED
+NOTIF --> RED
+@enduml
